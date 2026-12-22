@@ -35,8 +35,10 @@ time if the installs are missing.
   (config + fail-closed catalog), `harness.py` (`Harness` + `HarnessLoop`)
 - `servers/demo_tools.py` — the original stdlib reference wrap
 - `servers/fastmcp_template.py` — the FastMCP standard wrap for new
-  agents (Layer 1), launched by `servers/run_fastmcp_template.sh`
+  agents (Layer 1), launched via `bash servers/run_fastmcp_template.sh`
 - `servers/run_memory_server.sh` / `servers/run_git_server.sh` — the
-  official reference servers (Layer 2), sandbox-scoped to `state/`
+  official reference servers (Layer 2), sandbox-scoped to `state/`.
+  All wrapper scripts are invoked through `bash` (see `registry.json`),
+  so a fresh clone runs without needing exec bits on the scripts.
 - The gate and the planner are **imported** from `../agent-os` and
   `../mcp-servers/policy-gate` — never copied. One source of truth each.

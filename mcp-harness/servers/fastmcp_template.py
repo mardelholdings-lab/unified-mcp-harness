@@ -21,7 +21,8 @@ calls.jsonl in the state dir (env FASTMCP_TEMPLATE_STATE, default
 ./fastmcp-state next to this file) — the tests read that log to prove
 which calls executed and which the gate kept away.
 
-Run via servers/run_fastmcp_template.sh (uses the fastmcp venv).
+Run via `bash servers/run_fastmcp_template.sh` (uses the fastmcp venv;
+invoked through bash so no exec bit on the script is needed).
 """
 from __future__ import annotations
 

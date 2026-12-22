@@ -66,7 +66,7 @@ cd ../mcp-servers/policy-gate
 python3 tests/test_policy_mcp.py      # 13 tests — the gate server itself
 
 cd ../../agent-os
-python3 -m pytest tests/              # Agent OS kernel + planner tests
+python3 -m unittest discover -s tests # Agent OS kernel + planner tests (32)
 ```
 
 State lands in `mcp-harness/state/` (audit log, pending approvals, demo
