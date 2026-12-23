@@ -15,7 +15,20 @@ gate does not carry, mirroring the live Sovereign Policy Check service
 
 (In the flagship design the daily limit is enforced on-chain by the
 ApprovalAgentWallet contract; the paid service mirrors it off-chain and
-so does this server, taking `daily_spent` from the caller.)
+so does this server.)
+
+Trust boundaries (hardened 2026-12-23, red-team findings F-01/F-02,
+fixed on Delmar's approval):
+    * The payee allowlist is GATE-OWNED configuration: `allowlist.json`
+      beside this file (override the path with POLICY_ALLOWLIST_FILE).
+      The server checks payee membership itself; a caller-supplied
+      `payee_allowlisted` claim is ignored entirely. An unreadable or
+      missing allowlist fails closed (nobody is allowlisted).
+    * `daily_spent` is accepted only as a TRUSTED-CALLER figure: the
+      calling harness computes it from its own executed-spend ledger
+      (harness-owned, persisted) — never from planner proposal args.
+      The harness strips and audit-logs any planner attempt to supply
+      it (or `payee_allowlisted`) before the check crosses this wire.
 
 Gate configuration maps the Sovereign limits onto the base gate:
     approval_spend_threshold = auto limit  (0.10)  -> amount <= 0.10 can AUTO
@@ -64,6 +77,23 @@ def _num_env(name: str, default: float) -> float:
         return default
 
 
+def _load_allowlist() -> frozenset:
+    """The gate-owned payee allowlist (F-02 fix, 2026-12-23).
+
+    Human-written JSON config: {"payees": ["0x...", ...]}. Default path
+    is allowlist.json beside this file; POLICY_ALLOWLIST_FILE overrides.
+    Fail-closed: any read/parse problem means an EMPTY allowlist —
+    no payee is allowlisted until a human writes one in."""
+    path = Path(os.environ.get(
+        "POLICY_ALLOWLIST_FILE",
+        Path(__file__).resolve().parent / "allowlist.json"))
+    try:
+        data = json.loads(path.read_text())
+        return frozenset(str(p) for p in data.get("payees", []))
+    except (OSError, ValueError, AttributeError):
+        return frozenset()
+
+
 class SovereignGate(PolicyGate):
     """Base Agent OS gate + the two off-chain service checks (policy.js 5-6).
 
@@ -73,12 +103,14 @@ class SovereignGate(PolicyGate):
     """
 
     def __init__(self, auto_limit: float = 0.10, hard_cap: float = 0.50,
-                 daily_limit: float = 0.60):
+                 daily_limit: float = 0.60,
+                 allowlist: frozenset = frozenset()):
         super().__init__(approval_spend_threshold=auto_limit,
                          deny_spend_over=hard_cap)
         self.auto_limit = auto_limit
         self.hard_cap = hard_cap
         self.daily_limit = daily_limit
+        self.allowlist = allowlist
 
     def evaluate(self, req: ActionRequest) -> Decision:
         # Rules 1-4 of policy.js (banned, destructive, hard cap) and the
@@ -88,10 +120,15 @@ class SovereignGate(PolicyGate):
         if base.tier is Tier.DENY:
             return base
         # Rule 5: payee allowlist (checked when a payee is supplied).
+        # Membership is derived from THIS gate's own config — a
+        # caller-supplied `payee_allowlisted` claim is never consulted
+        # (F-02 fix, 2026-12-23).
         payee = req.args.get("payee")
-        if payee is not None and req.args.get("payee_allowlisted") is not True:
+        if payee is not None and payee not in self.allowlist:
             return Decision(Tier.DENY, "payee not allowlisted — denied off-chain")
-        # Rule 6: daily limit (caller supplies daily_spent, as the service does).
+        # Rule 6: daily limit. `daily_spent` arrives from the calling
+        # harness's own executed-spend ledger (trusted caller), never
+        # from planner proposal args (F-01 fix, 2026-12-23).
         daily_spent = float(req.args.get("daily_spent") or 0)
         projected = round(daily_spent + req.cost_usd, 6)
         if projected > self.daily_limit:
@@ -106,6 +143,7 @@ GATE = SovereignGate(
     auto_limit=_num_env("POLICY_AUTO_LIMIT", 0.10),
     hard_cap=_num_env("POLICY_HARD_CAP", 0.50),
     daily_limit=_num_env("POLICY_DAILY_LIMIT", 0.60),
+    allowlist=_load_allowlist(),
 )
 
 TOOL = {
@@ -151,17 +189,18 @@ TOOL = {
             },
             "payee": {
                 "type": "string",
-                "description": "Optional payment recipient. If given, payee_allowlisted must be true.",
-            },
-            "payee_allowlisted": {
-                "type": "boolean",
-                "description": "Whether the payee is on the allowlist.",
-                "default": False,
+                "description": "Optional payment recipient. If given, the payee must be on "
+                               "the gate's OWN allowlist (allowlist.json beside the "
+                               "server, or POLICY_ALLOWLIST_FILE) or the verdict is "
+                               "DENY. Callers cannot assert membership.",
             },
             "daily_spent": {
                 "type": "number",
-                "description": "Amount already spent today; daily_spent + cost_usd "
-                               "over the daily limit (0.60) is DENY.",
+                "description": "Amount already spent today, computed by the calling "
+                               "harness from its own executed-spend ledger (trusted "
+                               "caller figure — never a planner-supplied claim); "
+                               "daily_spent + cost_usd over the daily limit (0.60) "
+                               "is DENY.",
                 "default": 0,
             },
         },
@@ -172,9 +211,11 @@ TOOL = {
 
 def policy_check(arguments: dict) -> dict:
     """Run one action description through the gate; return the verdict."""
+    # NOTE: a caller-supplied `payee_allowlisted` is deliberately NOT
+    # read here — membership is derived from the gate's own allowlist
+    # inside SovereignGate.evaluate (F-02 fix, 2026-12-23).
     args = {
         "payee": arguments.get("payee"),
-        "payee_allowlisted": arguments.get("payee_allowlisted") is True,
         "daily_spent": float(arguments.get("daily_spent") or 0),
     }
     req = ActionRequest(
@@ -202,6 +243,8 @@ def policy_check(arguments: dict) -> dict:
         "projectedDailySpent": round(daily_spent + req.cost_usd, 6),
         "dailyRemaining": round(max(0.0, GATE.daily_limit - daily_spent), 6),
         "payee": args["payee"],
+        "payeeAllowlisted": (args["payee"] is not None
+                             and args["payee"] in GATE.allowlist),
         "tool": req.tool,
     }
 

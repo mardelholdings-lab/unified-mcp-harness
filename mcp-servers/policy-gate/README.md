@@ -30,8 +30,16 @@ The only logic in `server.py` beyond the imported gate is the two checks the
 stateless Python gate doesn't carry, mirroring `policy.js` rules 5–6:
 payee-not-allowlisted → DENY, and the daily-limit check (in the flagship
 design the wallet contract enforces the daily limit on-chain; the service —
-and this server — mirror it off-chain, with the caller supplying
-`daily_spent`).
+and this server — mirror it off-chain).
+
+Trust boundaries (hardened 2026-12-23, red-team F-01/F-02, fixed on
+Delmar's approval): the allowlist is **gate-owned config** —
+`allowlist.json` beside the server (override with `POLICY_ALLOWLIST_FILE`;
+unreadable config fails closed to an empty list) — and the server derives
+membership itself; a caller-supplied `payee_allowlisted` is ignored.
+`daily_spent` is accepted only as the **trusted harness's** figure,
+computed from the harness's own executed-spend ledger; the harness strips
+and audit-logs any planner attempt to supply it.
 
 Rule order (first match wins): banned category → DENY · destructive → DENY ·
 over hard cap → DENY · payee not allowlisted → DENY · daily limit exceeded →
@@ -48,8 +56,14 @@ Optional environment:
 
 ```bash
 POLICY_AUTO_LIMIT=0.10 POLICY_HARD_CAP=0.50 POLICY_DAILY_LIMIT=0.60 \
+POLICY_ALLOWLIST_FILE=/path/to/allowlist.json \
 AGENT_OS_PATH=../../agent-os python3 server.py
 ```
+
+The payee allowlist defaults to `allowlist.json` beside `server.py`,
+which ships **empty** (fail-closed: no payee is allowlisted until a
+human writes one in, as `{"payees": ["0xabc", ...]}`). The examples
+below assume `0xabc` has been added to it.
 
 Point any MCP client at it as a stdio server, e.g.:
 
@@ -76,9 +90,11 @@ Point any MCP client at it as a stdio server, e.g.:
 | `uses_credentials`  | boolean | false   | Uses credentials or identity                        |
 | `destructive`       | boolean | false   | Destructive action → always DENY                    |
 | `category`          | string  | ""      | `wipe`, `secret_export`, `credential_disclosure` → always DENY |
-| `payee`             | string  | —       | Payment recipient; if given, must be allowlisted    |
-| `payee_allowlisted` | boolean | false   | Whether the payee is on the allowlist               |
-| `daily_spent`       | number  | 0       | Amount already spent today (for the daily check)    |
+| `payee`             | string  | —       | Payment recipient; if given, must be on the gate's own allowlist |
+| `daily_spent`       | number  | 0       | Amount already spent today, from the calling harness's own ledger (trusted caller) |
+
+There is deliberately **no** `payee_allowlisted` input: membership is
+derived from the gate's own `allowlist.json`, never asserted by a caller.
 
 ### Output
 
@@ -93,6 +109,7 @@ Point any MCP client at it as a stdio server, e.g.:
   "projectedDailySpent": 0.25,
   "dailyRemaining": 0.6,
   "payee": "0xabc",
+  "payeeAllowlisted": true,
   "tool": "wallet_pay"
 }
 ```
@@ -106,7 +123,7 @@ Handshake, then a Tier-2 payment check:
 ```json
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"demo","version":"0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"policy_check","arguments":{"tool":"wallet_pay","cost_usd":0.25,"payee":"0xabc","payee_allowlisted":true,"daily_spent":0}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"policy_check","arguments":{"tool":"wallet_pay","cost_usd":0.25,"payee":"0xabc","daily_spent":0}}}
 ```
 
 → `APPROVAL` — "spend $0.25 requires human approval"

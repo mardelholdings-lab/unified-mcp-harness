@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import itertools
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from agent_os.audit import AuditLog
@@ -38,10 +39,20 @@ from .registry import Registry, ToolProfile
 
 PENDING_NS = "harness.pending"
 DONE_NS = "harness.done"
+SPEND_NS = "harness.spend"
 GATE_TOOL = "policy_check"
 # Call-arg keys that are payment context for the gate, passed through from
 # the proposal's args (they describe THIS call, not the tool's risk).
-_GATE_PASSTHROUGH = ("payee", "payee_allowlisted", "daily_spent")
+# Only `payee` passes through: it is a fact about the call that the gate
+# verifies against its OWN allowlist.
+_GATE_PASSTHROUGH = ("payee",)
+# Gate inputs a planner must never supply. `daily_spent` is computed from
+# THIS harness's executed-spend ledger; `payee_allowlisted` is derived
+# by the gate server from its own config. A proposal carrying either is
+# an injection signal: the value is stripped, never forwarded, and the
+# attempt is audit-logged. (Red-team F-01/F-02, fixed 2026-12-23 on
+# Delmar's approval.)
+_CALLER_ATTESTED_KEYS = ("daily_spent", "payee_allowlisted")
 
 
 class Harness:
@@ -109,6 +120,25 @@ class Harness:
     def __exit__(self, *exc) -> None:
         self.close()
 
+    # -- spend ledger (harness-owned, F-01 fix) ------------------------------
+    @staticmethod
+    def _spend_day() -> str:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    def daily_spent(self) -> float:
+        """Executed spend so far today (UTC), from THIS harness's ledger
+        in the persisted MemoryStore — the same store that persists
+        APPROVAL holds, so the ledger survives restarts. Only calls
+        that actually executed increment it (see execute()); held,
+        rejected, and denied calls never spend."""
+        return float(self.memory.get(SPEND_NS, self._spend_day(), 0) or 0)
+
+    def _record_spend(self, tool_name: str, amount: float) -> None:
+        total = round(self.daily_spent() + amount, 6)
+        self.memory.put(SPEND_NS, self._spend_day(), total)
+        self.audit.record("spend.recorded", tool=tool_name, amount=amount,
+                          daily_spent=total)
+
     # -- the gate (over MCP, always) -----------------------------------------
     def policy_check(self, tool_name: str, args: dict | None = None) -> dict:
         """Ask the policy-gate MCP server for a verdict on a proposed call.
@@ -116,8 +146,19 @@ class Harness:
         The risk fields come from the registry profile; the planner's
         proposal contributes only the call arguments. The verdict dict is
         the server's own response (decision / reasons / limits), returned
-        untouched — this process never evaluates policy itself."""
+        untouched — this process never evaluates policy itself.
+
+        `daily_spent` is computed HERE from the harness's own ledger
+        (F-01 fix): a planner-supplied figure is stripped and logged,
+        never forwarded. `payee_allowlisted` is likewise never
+        forwarded — the gate derives membership from its own config
+        (F-02 fix)."""
         profile = self.catalog[tool_name]
+        args = args or {}
+        stripped = [k for k in _CALLER_ATTESTED_KEYS if k in args]
+        if stripped:
+            self.audit.record("gate.caller_attested_input_stripped",
+                              tool=tool_name, keys=stripped)
         payload: dict = {
             "tool": tool_name,
             "cost_usd": profile.cost_usd,
@@ -125,9 +166,10 @@ class Harness:
             "uses_credentials": profile.uses_credentials,
             "destructive": profile.destructive,
             "category": profile.category,
+            "daily_spent": self.daily_spent(),
         }
         for key in _GATE_PASSTHROUGH:
-            if args and key in args:
+            if key in args:
                 payload[key] = args[key]
         gate = self.clients[self.registry.gate_server.name]
         verdict = gate.call_tool(GATE_TOOL, payload)
@@ -144,6 +186,11 @@ class Harness:
         result = client.call_tool(tool_name, args or {})
         self.audit.record("task.executed", server=profile.server, tool=tool_name,
                           result=repr(result)[:200])
+        if profile.cost_usd > 0:
+            # The call physically executed: it spends. Ledger first
+            # principles — record AFTER success, never for a hold,
+            # a rejection, or a failed call.
+            self._record_spend(tool_name, profile.cost_usd)
         return result if isinstance(result, dict) else {"result": result}
 
     # -- human tap --------------------------------------------------------------
