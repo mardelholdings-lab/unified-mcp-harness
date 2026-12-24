@@ -71,6 +71,8 @@ class StackUpgradeCase(unittest.TestCase):
                     "FASTMCP_TEMPLATE_STATE": str(cls.fastmcp_state)},
                 "official-memory": {"MEMORY_FILE_PATH": str(cls.memory_file)},
                 "official-git": {"MCP_GIT_REPO": str(cls.repo)},
+                "agent-os-tools": {
+                    "AGENT_OS_TOOLS_STATE": str(base / "agent-os-tools-state")},
             })
         cls.discovered = cls.harness.connect()
 
@@ -97,11 +99,15 @@ class StackUpgradeCase(unittest.TestCase):
 
 
 class TestDiscovery(StackUpgradeCase):
-    def test_all_five_servers_connected(self):
+    def test_all_eight_servers_connected(self):
+        # Roster growth, asserted in full: five at the stack upgrade,
+        # six with the Agent OS stone, eight with the EveryCall shim
+        # and Booker stones — all joined the registry 2026-12-23.
         self.assertEqual(
             sorted(self.discovered),
-            ["demo-tools", "fastmcp-template", "official-git",
-             "official-memory", "policy-gate"])
+            ["agent-os-tools", "booker", "demo-tools", "everycall",
+             "fastmcp-template", "official-git", "official-memory",
+             "policy-gate"])
 
     def test_fastmcp_tools_discovered_and_profiled(self):
         self.assertIn("echo_note", self.discovered["fastmcp-template"])

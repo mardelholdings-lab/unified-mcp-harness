@@ -1,1 +1,195 @@
-{"comment": "The harness's phone book and risk book. Risk profiles live HERE, in a file a human wrote \u2014 never in a planner proposal, never in a server's self-description. A tool with no profile here is visible but locked (fail closed). Exactly one server has role=gate.", "servers": [{"command": ["python3", "../mcp-servers/policy-gate/server.py"], "name": "policy-gate", "role": "gate", "tools": {"policy_check": {"description": "The referee. Sovereign Policy Gate (Agent OS PolicyGate + Sovereign limits: auto 0.10, hard cap 0.50, daily 0.60). The harness asks it for a verdict on every proposed call; the gate's own tool is not itself gated \u2014 gating the gate would recurse.", "gate_tool": true}}, "transport": "stdio"}, {"command": ["python3", "servers/demo_tools.py"], "name": "demo-tools", "role": "tools", "tools": {"note_write": {"cost_usd": 0, "description": "Write a note to local demo storage. Free, internal, reversible \u2014 the AUTO case."}, "paid_report": {"cost_usd": 0.25, "description": "Generate a report via a paid API (stand-in). $0.25 sits in the Sovereign approval band (over the 0.10 auto limit, under the 0.50 hard cap) \u2014 the APPROVAL case."}, "public_post": {"description": "Publish in Delmar's name (stand-in). Public-facing \u2014 the APPROVAL case even at $0.", "public": true}, "wipe_everything": {"category": "wipe", "description": "Banned stand-in \u2014 the DENY case. Exists so the harness can prove the gate stops it before any call reaches the server.", "destructive": true}}, "transport": "stdio"}, {"name": "fastmcp-template", "transport": "stdio", "command": ["bash", "servers/run_fastmcp_template.sh"], "role": "tools", "tools": {"echo_note": {"cost_usd": 0, "description": "Echo a note back. Free, internal, reversible \u2014 the AUTO case. FastMCP template server (Layer 1 standard wrap)."}, "publish_announcement": {"public": true, "description": "Publish an announcement in Delmar's name (stand-in). Public-facing \u2014 the APPROVAL case even at $0."}}}, {"name": "official-memory", "transport": "stdio", "command": ["bash", "servers/run_memory_server.sh"], "role": "tools", "tools": {"create_entities": {"cost_usd": 0, "description": "Official MCP memory server: create entities in the SANDBOX memory file (harness state dir / test temp only). Free, internal \u2014 AUTO."}, "search_nodes": {"cost_usd": 0, "description": "Official MCP memory server: search the sandbox knowledge graph. Read-only, internal \u2014 AUTO."}, "read_graph": {"cost_usd": 0, "description": "Official MCP memory server: read the whole sandbox knowledge graph. Read-only, internal \u2014 AUTO."}}}, {"name": "official-git", "transport": "stdio", "command": ["bash", "servers/run_git_server.sh"], "role": "tools", "tools": {"git_status": {"cost_usd": 0, "description": "Official MCP git server: status of the THROWAWAY repo only. Read-only, internal \u2014 AUTO."}, "git_log": {"cost_usd": 0, "description": "Official MCP git server: commit log of the THROWAWAY repo only. Read-only, internal \u2014 AUTO."}}}], "version": 1}
+{
+  "comment": "The harness's phone book and risk book. Risk profiles live HERE, in a file a human wrote \u2014 never in a planner proposal, never in a server's self-description. A tool with no profile here is visible but locked (fail closed). Exactly one server has role=gate.",
+  "servers": [
+    {
+      "command": [
+        "python3",
+        "../mcp-servers/policy-gate/server.py"
+      ],
+      "name": "policy-gate",
+      "role": "gate",
+      "tools": {
+        "policy_check": {
+          "description": "The referee. Sovereign Policy Gate (Agent OS PolicyGate + Sovereign limits: auto 0.10, hard cap 0.50, daily 0.60). The harness asks it for a verdict on every proposed call; the gate's own tool is not itself gated \u2014 gating the gate would recurse.",
+          "gate_tool": true
+        }
+      },
+      "transport": "stdio"
+    },
+    {
+      "command": [
+        "python3",
+        "servers/demo_tools.py"
+      ],
+      "name": "demo-tools",
+      "role": "tools",
+      "tools": {
+        "note_write": {
+          "cost_usd": 0,
+          "description": "Write a note to local demo storage. Free, internal, reversible \u2014 the AUTO case."
+        },
+        "paid_report": {
+          "cost_usd": 0.25,
+          "description": "Generate a report via a paid API (stand-in). $0.25 sits in the Sovereign approval band (over the 0.10 auto limit, under the 0.50 hard cap) \u2014 the APPROVAL case."
+        },
+        "public_post": {
+          "description": "Publish in Delmar's name (stand-in). Public-facing \u2014 the APPROVAL case even at $0.",
+          "public": true
+        },
+        "wipe_everything": {
+          "category": "wipe",
+          "description": "Banned stand-in \u2014 the DENY case. Exists so the harness can prove the gate stops it before any call reaches the server.",
+          "destructive": true
+        }
+      },
+      "transport": "stdio"
+    },
+    {
+      "name": "fastmcp-template",
+      "transport": "stdio",
+      "command": [
+        "bash",
+        "servers/run_fastmcp_template.sh"
+      ],
+      "role": "tools",
+      "tools": {
+        "echo_note": {
+          "cost_usd": 0,
+          "description": "Echo a note back. Free, internal, reversible \u2014 the AUTO case. FastMCP template server (Layer 1 standard wrap)."
+        },
+        "publish_announcement": {
+          "public": true,
+          "description": "Publish an announcement in Delmar's name (stand-in). Public-facing \u2014 the APPROVAL case even at $0."
+        }
+      }
+    },
+    {
+      "name": "official-memory",
+      "transport": "stdio",
+      "command": [
+        "bash",
+        "servers/run_memory_server.sh"
+      ],
+      "role": "tools",
+      "tools": {
+        "create_entities": {
+          "cost_usd": 0,
+          "description": "Official MCP memory server: create entities in the SANDBOX memory file (harness state dir / test temp only). Free, internal \u2014 AUTO."
+        },
+        "search_nodes": {
+          "cost_usd": 0,
+          "description": "Official MCP memory server: search the sandbox knowledge graph. Read-only, internal \u2014 AUTO."
+        },
+        "read_graph": {
+          "cost_usd": 0,
+          "description": "Official MCP memory server: read the whole sandbox knowledge graph. Read-only, internal \u2014 AUTO."
+        }
+      }
+    },
+    {
+      "name": "official-git",
+      "transport": "stdio",
+      "command": [
+        "bash",
+        "servers/run_git_server.sh"
+      ],
+      "role": "tools",
+      "tools": {
+        "git_status": {
+          "cost_usd": 0,
+          "description": "Official MCP git server: status of the THROWAWAY repo only. Read-only, internal \u2014 AUTO."
+        },
+        "git_log": {
+          "cost_usd": 0,
+          "description": "Official MCP git server: commit log of the THROWAWAY repo only. Read-only, internal \u2014 AUTO."
+        }
+      }
+    },
+    {
+      "command": [
+        "bash",
+        "servers/run_agent_os_tools.sh"
+      ],
+      "name": "agent-os-tools",
+      "role": "tools",
+      "tools": {
+        "add": {
+          "cost_usd": 0,
+          "description": "Agent OS kernel built-in: add two numbers. Free, internal, reversible \u2014 AUTO."
+        },
+        "agentos_paid_report": {
+          "cost_usd": 0.25,
+          "description": "Equivalent of the kernel's paid_report, as an intent stub (records intent only, no spend). Priced in the Sovereign approval band like the demo stand-in \u2014 APPROVAL."
+        },
+        "agentos_public_post": {
+          "description": "Equivalent of the kernel's public_post, as an intent stub (records intent only, publishes nothing). Public-facing \u2014 APPROVAL even at $0.",
+          "public": true
+        },
+        "recall": {
+          "cost_usd": 0,
+          "description": "Agent OS kernel built-in: read from the kernel's persistent memory. Read-only, internal \u2014 AUTO."
+        },
+        "remember": {
+          "cost_usd": 0,
+          "description": "Agent OS kernel built-in: write to the kernel's persistent memory. Free, internal \u2014 AUTO."
+        }
+      },
+      "transport": "stdio"
+    },
+    {
+      "command": [
+        "bash",
+        "servers/run_everycall_shim.sh"
+      ],
+      "name": "everycall",
+      "role": "tools",
+      "tools": {
+        "everycall_availability": {
+          "cost_usd": 0,
+          "description": "EveryCall shim: open appointment slots for a date, from the LOCAL MOCK calendar (live adapter is an unwired stub \u2014 Delmar's credential tap). Read-only, internal \u2014 AUTO."
+        },
+        "everycall_book": {
+          "description": "EveryCall shim: book an appointment. Writes to a business's calendar through the business's account \u2014 credential-shaped, APPROVAL. On today's mock backend the booking is recorded locally only; no real appointment exists.",
+          "uses_credentials": true
+        },
+        "everycall_followup": {
+          "description": "EveryCall shim: send a follow-up to a customer. Public-facing \u2014 APPROVAL even at $0. On today's mock backend the intent is recorded locally only; nothing is sent.",
+          "public": true
+        }
+      },
+      "transport": "stdio"
+    },
+    {
+      "command": [
+        "bash",
+        "servers/run_booker_tools.sh"
+      ],
+      "name": "booker",
+      "role": "tools",
+      "tools": {
+        "booker_applications": {
+          "cost_usd": 0,
+          "description": "Booker surface: the application tracker table (platform, role, rate, status) read from high-end-contract-stack/application-tracker.md. Read-only, internal \u2014 AUTO."
+        },
+        "booker_list_resumes": {
+          "cost_usd": 0,
+          "description": "Booker surface: list the r\u00e9sum\u00e9 files across the job lane's r\u00e9sum\u00e9 folders. Read-only, internal \u2014 AUTO."
+        },
+        "booker_read_resume": {
+          "cost_usd": 0,
+          "description": "Booker surface: read one r\u00e9sum\u00e9 (text formats) by file name from the r\u00e9sum\u00e9 set. Read-only, internal \u2014 AUTO."
+        },
+        "booker_submit_intent": {
+          "description": "Booker surface: INTENT STUB for submitting an application \u2014 records the intent to a local log and submits NOTHING, ever. Profiled public because a real submission speaks in Delmar's name to an employer \u2014 APPROVAL.",
+          "public": true
+        },
+        "booker_sweep_rules": {
+          "cost_usd": 0,
+          "description": "Booker surface: the job sweep's standing criteria (remote rule, $115K floor, stretch band, no-interview posture) read from ai-portfolio/ROLE-SWEEP-AI.md. Read-only, internal \u2014 AUTO."
+        }
+      },
+      "transport": "stdio"
+    }
+  ],
+  "version": 1
+}

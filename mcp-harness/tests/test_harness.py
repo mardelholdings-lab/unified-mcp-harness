@@ -40,7 +40,12 @@ class HarnessCase(unittest.TestCase):
         registry = Registry.load(REGISTRY_PATH)
         cls.harness = Harness(
             registry, cls.state,
-            extra_env={"demo-tools": {"DEMO_TOOLS_STATE": str(cls.demo_state)}})
+            extra_env={
+                "demo-tools": {"DEMO_TOOLS_STATE": str(cls.demo_state)},
+                "agent-os-tools": {
+                    "AGENT_OS_TOOLS_STATE":
+                        str(Path(cls.tmp.name) / "agent-os-tools-state")},
+            })
         cls.discovered = cls.harness.connect()
 
     @classmethod

@@ -40,7 +40,7 @@ The layout is deliberate: the harness and the gate server import Agent OS
 by relative path, so the three pieces must stay siblings exactly as they
 are here.
 
-## Servers under the gate (22 harness tests cover all five)
+## Servers under the gate (45 harness tests cover all eight)
 
 | Server | Kind |
 |---|---|
@@ -49,6 +49,9 @@ are here.
 | `fastmcp-template` | The FastMCP standard wrap for new agents. |
 | `official-memory` | The official MCP memory server, sandbox-scoped to a local state file. Only its read/create/search tools are registered; destructive tools stay locked. |
 | `official-git` | The official MCP git server, scoped to a throwaway repo it seeds locally. Read-only tools registered; all write tools stay locked. |
+| `agent-os-tools` | The Agent OS kernel's own built-ins (`add`, `remember`, `recall`) wrapped as an MCP server, dispatching through the real kernel. Its paid/public equivalents are APPROVAL-shaped intent stubs that record intent only — no spend, no posting. |
+| `everycall` | EveryCall's action surfaces (availability / book / followup) behind a stdio shim on a **local mock backend** — a fake calendar and an intents log. The live adapter (`servers/everycall_live.py`) is a stub that raises `NotImplementedError` until a human wires real credentials; **no live booking exists or is claimed**. Availability is AUTO (read-only); book is APPROVAL (credential-shaped); followup is APPROVAL (public-facing). On the mock, bookings and followups are recorded locally only. |
+| `booker` | The job-hunt desk's surfaces: read-only lookups (sweep criteria, application tracker, résumé files) profiled AUTO, plus `booker_submit_intent` — an APPROVAL **intent stub that records the intent locally and submits nothing, ever**. **Host-file dependency, stated plainly:** Booker reads real local files from the operator's workspace (`~/workspace/ai-portfolio/` and `~/workspace/high-end-contract-stack/`, overridable via `BOOKER_*` env vars), and its tests copy those real files into a temp sandbox — so the Booker tests require those workspace files to exist on the host. The server code preserves that behavior exactly; nothing is bundled or faked. |
 
 A tool a server advertises that has **no registry risk profile is visible
 but locked** — the harness refuses to run it until a human registers its
@@ -61,13 +64,18 @@ cd mcp-harness
 python3 demo.py                       # end-to-end gauntlet (gate + demo-tools)
 python3 tests/test_harness.py         # 14 tests — the original gate proofs
 python3 tests/test_stack_upgrade.py   # 8 tests — FastMCP + official servers
+python3 tests/test_gate_fixes.py      # 6 tests — F-01/F-02 gate-fix regressions
+python3 tests/test_agent_os_tools.py  # 6 tests — the Agent OS stone
+python3 tests/test_everycall_booker.py # 11 tests — EveryCall shim + Booker stones
 
 cd ../mcp-servers/policy-gate
-python3 tests/test_policy_mcp.py      # 13 tests — the gate server itself
+python3 tests/test_policy_mcp.py      # 14 tests — the gate server itself
 
 cd ../../agent-os
 python3 -m unittest discover -s tests # Agent OS kernel + planner tests (32)
 ```
+
+Total: 45 + 14 + 32 = **91 tests**, all passing from this bundle.
 
 State lands in `mcp-harness/state/` (audit log, pending approvals, demo
 notes, sandbox memory file, throwaway git repo) — delete it to rerun clean.
